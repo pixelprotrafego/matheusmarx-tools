@@ -2,7 +2,7 @@ import { useState, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
-import { Upload, Download, Loader2, FileText, Trash2, ArrowUp, ArrowDown, Lock, LockOpen, AlertCircle } from "lucide-react";
+import { Upload, Download, Loader2, FileText, Trash2, ArrowUp, ArrowDown, GripVertical, Lock, LockOpen, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { saveAs } from "file-saver";
 import { formatReset } from "@/lib/rate-limit";
@@ -85,6 +85,22 @@ const PdfMerger = () => {
   const removeFile = (index: number) => {
     setEntries(prev => prev.filter((_, i) => i !== index));
   };
+
+  /** Leva o arquivo da posição `from` para a posição `to` (os outros deslizam). */
+  const moveTo = (from: number, to: number) => {
+    setEntries(prev => {
+      if (from === to || to < 0 || to >= prev.length) return prev;
+      const arr = [...prev];
+      const [item] = arr.splice(from, 1);
+      arr.splice(to, 0, item);
+      return arr;
+    });
+  };
+
+  // Arrastar e soltar: qual item está sendo arrastado e sobre qual está.
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [overIndex, setOverIndex] = useState<number | null>(null);
+  const endDrag = () => { setDragIndex(null); setOverIndex(null); };
 
   const moveFile = (index: number, direction: -1 | 1) => {
     setEntries(prev => {
@@ -225,13 +241,35 @@ const PdfMerger = () => {
               return (
                 <div
                   key={entry.id}
-                  className={`p-3 rounded-lg border space-y-2 ${
+                  draggable
+                  onDragStart={(e) => { setDragIndex(index); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(index)); }}
+                  onDragOver={(e) => { if (dragIndex === null) return; e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (overIndex !== index) setOverIndex(index); }}
+                  onDrop={(e) => { e.preventDefault(); if (dragIndex !== null) moveTo(dragIndex, index); endDrag(); }}
+                  onDragEnd={endDrag}
+                  className={`p-3 rounded-lg border space-y-2 transition-all cursor-grab active:cursor-grabbing ${
+                    dragIndex === index ? "opacity-40" : ""
+                  } ${
+                    overIndex === index && dragIndex !== null && dragIndex !== index
+                      ? dragIndex < index ? "border-b-4 border-b-primary" : "border-t-4 border-t-primary"
+                      : ""
+                  } ${
                     askPassword ? "bg-amber-500/5 border-amber-500/40"
                       : entry.status === "invalid" ? "bg-destructive/5 border-destructive/40"
                       : "bg-secondary/30 border-border"
                   }`}
                 >
                   <div className="flex items-center gap-3">
+                    <GripVertical className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden />
+                    <select
+                      value={index}
+                      onChange={(e) => moveTo(index, Number(e.target.value))}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      className="h-7 rounded-md border border-border bg-background px-1 text-xs shrink-0"
+                      aria-label={`Posição de ${file.name} no PDF unido`}
+                      title="Posição no PDF unido"
+                    >
+                      {entries.map((_, i) => <option key={i} value={i}>{i + 1}º</option>)}
+                    </select>
                     <FileText className="w-4 h-4 text-primary shrink-0" />
                     <span className="text-sm text-foreground truncate flex-1">{file.name}</span>
                     <span className="shrink-0">{renderStatus(entry)}</span>
