@@ -24,7 +24,7 @@ export function checkSize(file: File, kind: SizeKind): string | null {
 // Defesa contra "drop 500 imagens de uma vez" e operações travadas.
 export const BATCH_LIMITS = {
   imagesPerBatch: 30,
-  pdfsPerMerge: 50,
+  pdfsPerMerge: 100, // era 50; Unir PDF roda 100% no navegador (custo de servidor zero)
   videosPerJoin: 10,
 } as const;
 
