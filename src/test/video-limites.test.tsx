@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { SIZE_LIMITS } from "@/lib/validate-file";
 
 const avisos = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), message: vi.fn() }));
@@ -30,6 +30,7 @@ vi.mock("@/lib/ffmpeg", () => ({
 
 import VideoJoiner from "@/components/tools/VideoJoiner";
 import Mp4Cutter from "@/components/tools/Mp4Cutter";
+import VideoFrameExtractor from "@/components/tools/VideoFrameExtractor";
 
 function video(nome: string, tamanho = 10) {
   const f = new File(["x"], nome, { type: "video/mp4" });
@@ -38,6 +39,8 @@ function video(nome: string, tamanho = 10) {
 }
 const escolher = (...files: File[]) =>
   fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files } });
+const usos = () => JSON.parse(localStorage.getItem("mm:rl:v1") ?? "[]").length;
+const extracoes = () => motor.exec.mock.calls.filter(([a]) => (a as string[]).some((x) => x.startsWith("fps=")));
 
 beforeEach(() => {
   localStorage.clear();
@@ -72,5 +75,44 @@ describe("tamanho do vídeo", () => {
     render(<Mp4Cutter />);
     escolher(video("ok.mp4", SIZE_LIMITS.video));
     expect(screen.getByText("ok.mp4")).toBeInTheDocument();
+  });
+});
+
+describe("VideoFrameExtractor", () => {
+  const extrair = async (fps: string) => {
+    render(<VideoFrameExtractor />);
+    escolher(video("aula.mp4"));
+    fireEvent.change(await screen.findByRole("spinbutton"), { target: { value: fps } });
+    fireEvent.click(screen.getByRole("button", { name: /Extrair frames/ }));
+  };
+
+  it.each(["", "0", "-1", "61"])("recusa %j quadros por segundo sem gastar uso", async (fps) => {
+    await extrair(fps);
+    await waitFor(() => expect(avisos.error).toHaveBeenCalledWith(expect.stringMatching(/entre 0,1 e 60/)));
+    expect(motor.exec).not.toHaveBeenCalled();
+    expect(usos()).toBe(0);
+  });
+
+  it("recusa quadros demais antes de extrair e sem gastar uso", async () => {
+    motor.duracao = "01:00:00.00";
+    await extrair("1");
+    expect(await screen.findByText(/3600 imagens/)).toBeInTheDocument();
+    expect(extracoes()).toHaveLength(0);
+    expect(usos()).toBe(0);
+  });
+
+  it("não entrega pacote cortado quando o arquivo não informa a duração", async () => {
+    motor.duracao = "N/A";
+    motor.quadros = 1001;
+    await extrair("1");
+    expect(await screen.findByText(/mais de 1000 imagens/)).toBeInTheDocument();
+    expect(avisos.success).not.toHaveBeenCalled();
+  });
+
+  it("vídeo normal extrai e gasta um uso", async () => {
+    await extrair("0.5");
+    await waitFor(() => expect(avisos.success).toHaveBeenCalled());
+    expect(extracoes()[0][0]).toContain("fps=0.5");
+    expect(usos()).toBe(1);
   });
 });
