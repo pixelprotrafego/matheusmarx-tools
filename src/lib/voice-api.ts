@@ -32,22 +32,46 @@ let consulta: Promise<VoiceStatus> | null = null;
  * Pergunta ao `/api/health`. Onde não existe servidor — a imagem Docker, que é
  * só um nginx, ou o `npm run dev` puro — a resposta não é o JSON esperado, e
  * as ferramentas se apresentam desligadas com o motivo, em vez de falhar no
- * clique. O resultado é guardado: a resposta não muda durante a visita.
+ * clique. O resultado é guardado: a resposta não muda durante a visita. A
+ * exceção é a falha passageira (rede caída, erro 5xx), que é perguntada de novo.
  */
 export function getVoiceStatus(): Promise<VoiceStatus> {
-  consulta ??= (async (): Promise<VoiceStatus> => {
+  if (consulta) return consulta;
+  let passageira = false;
+  const atual = (async (): Promise<VoiceStatus> => {
     try {
       const res = await fetch("/api/health", { headers: { Accept: "application/json" } });
+      passageira = res.status >= 500;
       const tipo = res.headers.get("content-type") ?? "";
       if (!res.ok || !tipo.includes("application/json")) return { available: false, reason: "no-server" };
       const corpo = (await res.json()) as { ok?: boolean; voice?: boolean };
       if (!corpo.ok) return { available: false, reason: "no-server" };
       return corpo.voice ? { available: true } : { available: false, reason: "not-configured" };
     } catch {
+      passageira = true;
       return { available: false, reason: "no-server" };
     }
   })();
-  return consulta;
+  consulta = atual;
+  void atual.then(() => {
+    if (passageira && consulta === atual) consulta = null;
+  });
+  return atual;
+}
+
+const ouvintes = new Set<(s: VoiceStatus) => void>();
+
+/** Avisa quando uma nova pergunta ao servidor muda a disponibilidade. */
+export function onVoiceStatus(ouvinte: (s: VoiceStatus) => void): () => void {
+  ouvintes.add(ouvinte);
+  return () => void ouvintes.delete(ouvinte);
+}
+
+/** Pergunta de novo ao servidor, mesmo que já haja resposta guardada. */
+export async function retryVoiceStatus(): Promise<void> {
+  consulta = null;
+  const status = await getVoiceStatus();
+  ouvintes.forEach((avisar) => avisar(status));
 }
 
 /** Descarta a resposta guardada — só para testes. */
