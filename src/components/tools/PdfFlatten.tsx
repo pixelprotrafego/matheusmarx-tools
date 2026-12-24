@@ -27,12 +27,20 @@ const PdfFlatten = () => {
     setLoading(true); setError(null);
     try {
       const opened = await openPdf(await file.arrayBuffer(), password);
-      try { opened.doc.getForm().flatten(); } catch { /* PDF sem formulário: nada a achatar */ }
+      const form = opened.doc.getForm();
+      const hasFields = form.getFields().length > 0;
+      if (hasFields) {
+        try { form.flatten(); } catch (e) {
+          console.error("[PdfFlatten]", e);
+          throw new Error("Não foi possível achatar o formulário deste PDF.");
+        }
+      }
       keepOpenPassword(opened);
       const bytes = await opened.doc.save();
       downloadBlob(bytesToBlob(bytes, "application/pdf"),
         replaceExt(file.name, "pdf").replace(/\.pdf$/, ".flattened.pdf"));
-      toast.success("Formulário achatado!");
+      if (hasFields) toast.success("Formulário achatado!");
+      else toast.info("Este PDF não tem formulário para achatar.");
       chooseFile(null);
     } catch (e) {
       if (!pdfPassword.catchPassword(e)) setError(e instanceof Error ? e.message : "Erro");
