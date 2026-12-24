@@ -16,14 +16,6 @@ const FORMATOS = new Set(["json", "verbose_json", "text"]);
 export async function POST(req: Request): Promise<Response> {
   if (!isSameOrigin(req)) return json({ error: "origem não permitida" }, 403);
 
-  const limite = await checkIpLimit(req, "transcribe", 10, 30);
-  if (!limite.ok) {
-    return json(
-      { error: "limite de requisições atingido", code: "rate_limited", resetInMs: limite.resetInMs, scope: limite.scope },
-      429,
-    );
-  }
-
   const declarado = Number(req.headers.get("content-length") ?? "0");
   if (declarado > MAX_BYTES + 1024) return json({ error: "Arquivo excede 25 MB." }, 413);
 
@@ -44,6 +36,15 @@ export async function POST(req: Request): Promise<Response> {
   }
   const formato = (form.get("response_format") as string | null) || "verbose_json";
   if (!FORMATOS.has(formato)) return json({ error: `formato inválido: ${formato}` }, 400);
+
+  // Só o pedido válido conta: o inválido já saiu acima, sem chamar a Groq.
+  const limite = await checkIpLimit(req, "transcribe", 10, 30);
+  if (!limite.ok) {
+    return json(
+      { error: "limite de requisições atingido", code: "rate_limited", resetInMs: limite.resetInMs, scope: limite.scope },
+      429,
+    );
+  }
 
   try {
     const resultado = await groqTranscribe({
