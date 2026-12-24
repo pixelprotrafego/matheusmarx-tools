@@ -17,7 +17,12 @@ import {
 import { chaveData } from "@/lib/advocacia/feriados";
 import AvisoJuridico from "./shared/AvisoJuridico";
 
-const numero = (valor: string) => Number(valor.replace(/\./g, "").replace(",", ".")) || 0;
+/** Aceita 3.000,50, 3000,50, 3000.50 e 3,000.50. Ponto seguido de três dígitos ("3.000") é milhar. */
+const numero = (valor: string) => {
+  const v = valor.replace(/\s/g, "");
+  const pontoDecimal = v.includes(",") ? v.lastIndexOf(".") > v.lastIndexOf(",") : /^\d*\.(\d{1,2}|\d{4,})$/.test(v);
+  return Number(pontoDecimal ? v.replace(/,/g, "") : v.replace(/\./g, "").replace(",", ".")) || 0;
+};
 
 const RescisaoCalculator = () => {
   const [salario, setSalario] = useState("3000");
