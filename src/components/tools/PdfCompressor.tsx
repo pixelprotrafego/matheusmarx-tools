@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { downloadBlob, replaceExt, bytesToBlob } from "@/lib/download";
 import { formatReset } from "@/lib/rate-limit";
-import { guard, guardMessage } from "@/lib/abuse-guard";
+import { countUse, guardMessage, guardWithoutCounting } from "@/lib/abuse-guard";
 import { keepOpenPassword, loadPdfLib, openPdf } from "@/lib/pdf-unlock";
 import {
   deflateUncompressedStreams,
@@ -70,7 +70,7 @@ const PdfCompressor = () => {
 
   const go = async (password = pdfPassword.password) => {
     if (!file) return;
-    const rl = guard("pdf-compress", { hourly: 15, daily: 60 });
+    const rl = guardWithoutCounting("pdf-compress", { hourly: 15, daily: 60 });
     if (!rl.ok) {
       toast.error(guardMessage(rl), rl.reason === "bot" ? undefined : {
         description: `Tente novamente em ${formatReset(rl.resetInMs)}.`,
@@ -83,6 +83,8 @@ const PdfCompressor = () => {
       const { PDFName, PDFNumber, PDFRawStream } = lib;
       const original = await file.arrayBuffer();
       const opened = await openPdf(original, password, { updateMetadata: false });
+      // Só o PDF que abriu gasta uso: pedir a senha ou errá-la não conta.
+      countUse("pdf-compress");
       const pdf = opened.doc;
 
       let images = 0;

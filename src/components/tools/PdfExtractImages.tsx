@@ -9,7 +9,7 @@ import PdfPasswordPrompt from "./shared/PdfPasswordPrompt";
 import { usePdfPassword } from "./shared/use-pdf-password";
 import { downloadAsZip } from "@/lib/download";
 import { formatReset } from "@/lib/rate-limit";
-import { guard, guardMessage } from "@/lib/abuse-guard";
+import { countUse, guardMessage, guardWithoutCounting } from "@/lib/abuse-guard";
 import { openPdfjs } from "@/lib/pdf-unlock";
 import { FileText } from "lucide-react";
 
@@ -28,7 +28,7 @@ const PdfExtractImages = () => {
 
   const go = async (password = pdfPassword.password) => {
     if (!file) return;
-    const rl = guard("pdf-extract-images", { hourly: 15, daily: 50 });
+    const rl = guardWithoutCounting("pdf-extract-images", { hourly: 15, daily: 50 });
     if (!rl.ok) {
       toast.error(guardMessage(rl), rl.reason === "bot" ? undefined : { description: `Tente novamente em ${formatReset(rl.resetInMs)}.` });
       return;
@@ -36,6 +36,8 @@ const PdfExtractImages = () => {
     setLoading(true); setError(null); setProgress(0);
     try {
       const pdf = await openPdfjs(await file.arrayBuffer(), password);
+      // Só o PDF que abriu gasta uso: pedir a senha ou errá-la não conta.
+      countUse("pdf-extract-images");
       const out: { name: string; blob: Blob }[] = [];
       for (let p = 1; p <= pdf.numPages; p++) {
         const page = await pdf.getPage(p);

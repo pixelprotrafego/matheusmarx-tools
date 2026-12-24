@@ -8,7 +8,7 @@ import { saveAs } from "file-saver";
 import JSZip from "jszip";
 import { toast } from "sonner";
 import { formatReset } from "@/lib/rate-limit";
-import { guard, guardMessage } from "@/lib/abuse-guard";
+import { countUse, guardMessage, guardWithoutCounting } from "@/lib/abuse-guard";
 import { useAdoptDroppedFile } from "./shared/dropped-file";
 import PdfPasswordPrompt from "./shared/PdfPasswordPrompt";
 import { usePdfPassword } from "./shared/use-pdf-password";
@@ -63,7 +63,7 @@ const PdfToImage = () => {
   }, []);
 
   const processFile = useCallback(async (selectedFile: File, password?: string) => {
-    const rl = guard("pdf-to-image", { hourly: 15, daily: 50 });
+    const rl = guardWithoutCounting("pdf-to-image", { hourly: 15, daily: 50 });
     if (!rl.ok) {
       toast.error(guardMessage(rl), rl.reason === "bot" ? undefined : { description: `Tente novamente em ${formatReset(rl.resetInMs)}.` });
       return;
@@ -76,6 +76,8 @@ const PdfToImage = () => {
     try {
       const { pdfjsLib } = await import("@/lib/pdfjs-setup");
       const pdf = await openPdfjs(await selectedFile.arrayBuffer(), password);
+      // Só o PDF que abriu gasta uso: pedir a senha ou errá-la não conta.
+      countUse("pdf-to-image");
       const totalPages = pdf.numPages;
       const renderedPages: PageImage[] = [];
       const mimeType = format === "jpeg" ? "image/jpeg" : "image/png";
