@@ -6,6 +6,7 @@ import { Upload, Download, Loader2, X, FileVideo, Scissors, AlertTriangle, Rotat
 import { toast } from "sonner";
 import { getFFmpeg, resetFFmpeg } from "@/lib/ffmpeg";
 import { probeMedia } from "@/lib/ffmpeg-runner";
+import { checkSize } from "@/lib/validate-file";
 import { EVEN_SIZE, faststart, h264Args, mapStreams } from "@/lib/media-presets";
 
 const formatTime = (seconds: number) => {
@@ -29,6 +30,12 @@ const Mp4Cutter = () => {
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const handleFile = useCallback((selectedFile: File) => {
+    const tooBig = checkSize(selectedFile, "video");
+    if (tooBig) {
+      toast.error(tooBig);
+      if (inputRef.current) inputRef.current.value = "";
+      return;
+    }
     setFile(selectedFile);
     setResultUrl(null);
     setError(null);

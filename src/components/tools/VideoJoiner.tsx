@@ -19,7 +19,7 @@ import { toast } from "sonner";
 import { getFFmpeg, resetFFmpeg } from "@/lib/ffmpeg";
 import { probeMedia, type MediaInfo } from "@/lib/ffmpeg-runner";
 import { canJoinByCopy, faststart, joinArgs } from "@/lib/media-presets";
-import { BATCH_LIMITS, checkBatch } from "@/lib/validate-file";
+import { BATCH_LIMITS, checkBatch, checkSize } from "@/lib/validate-file";
 
 const VideoJoiner = () => {
   const [files, setFiles] = useState<File[]>([]);
@@ -44,7 +44,14 @@ const VideoJoiner = () => {
       toast.error("Selecione arquivos de vídeo");
       return;
     }
-    setFiles((prev) => [...prev, ...valid]);
+    // O arquivo grande demais fica de fora, com aviso; os outros entram.
+    const accepted = valid.filter((f) => {
+      const tooBig = checkSize(f, "video");
+      if (tooBig) toast.error(`${f.name}: ${tooBig}`);
+      return !tooBig;
+    });
+    if (accepted.length === 0) return;
+    setFiles((prev) => [...prev, ...accepted]);
     setResultUrl(null);
     setError(null);
   }, []);
