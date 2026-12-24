@@ -311,9 +311,11 @@ export async function POST(req: Request): Promise<Response> {
       const maior = msg.photo[msg.photo.length - 1];
       await menuDoArquivo(chatId, maior.file_id, "image/jpeg", `foto_${maior.file_unique_id}.jpg`);
     } else if (typeof msg.text === "string") {
-      if (await handlePendingText(chatId, msg.text)) return OK();
-      if (msg.text.startsWith("/")) await handleCommand(chatId, msg.text);
-      else await tgSendMessage(chatId, "Não sou IA conversacional ainda 🙂\nUse /help para ver os comandos.");
+      if (msg.text.startsWith("/")) {
+        // Um comando cancela a ação que esperava resposta, em vez de virar a resposta dela.
+        await takePending(chatId);
+        await handleCommand(chatId, msg.text);
+      } else if (!(await handlePendingText(chatId, msg.text))) await tgSendMessage(chatId, "Não sou IA conversacional ainda 🙂\nUse /help para ver os comandos.");
     }
   } catch (e) {
     console.error("[telegram] erro no processamento:", errorMessage(e));
