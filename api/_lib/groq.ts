@@ -2,8 +2,10 @@
  * Cliente da API da Groq: transcrição (Whisper) e texto para fala (Orpheus).
  *
  * Docs: https://console.groq.com/docs/speech-to-text
- *       https://console.groq.com/docs/text-to-speech
+ *       https://console.groq.com/docs/text-to-speech/orpheus
  */
+
+import type { TtsFormat } from "../../src/lib/tts-options.js";
 
 const GROQ_STT_URL = "https://api.groq.com/openai/v1/audio/transcriptions";
 const GROQ_TTS_URL = "https://api.groq.com/openai/v1/audio/speech";
@@ -80,10 +82,6 @@ export async function groqTranscribe(opts: GroqTranscribeOpts): Promise<GroqTran
 
 // --------------------------------------------------------------- texto → fala
 
-export const TTS_VOICES = ["austin", "leo", "dan", "mia", "zoe", "jess", "tara", "leah"] as const;
-export const TTS_FORMATS = ["wav", "mp3", "flac", "opus"] as const;
-export type TtsFormat = (typeof TTS_FORMATS)[number];
-
 export interface GroqSpeechResult {
   bytes: Uint8Array;
   mime: string;
@@ -92,9 +90,6 @@ export interface GroqSpeechResult {
 
 const MIME_DO_FORMATO: Record<TtsFormat, string> = {
   wav: "audio/wav",
-  mp3: "audio/mpeg",
-  flac: "audio/flac",
-  opus: "audio/ogg",
 };
 
 /** Erro com código, para a camada HTTP distinguir "modelo bloqueado" de falha comum. */

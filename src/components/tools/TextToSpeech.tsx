@@ -7,31 +7,26 @@ import { Loader2, Volume2, Download } from "lucide-react";
 import { toast } from "sonner";
 import { consume, formatReset } from "@/lib/rate-limit";
 import { downloadBlob } from "@/lib/download";
+import { TTS_FORMATS, TTS_MAX_CHARS, TTS_VOICES } from "@/lib/tts-options";
 import { synthesize, type ApiError } from "@/lib/voice-api";
 import { useVoiceStatus, VoiceUnavailable } from "./shared/VoiceAvailability";
 
-const VOICES = ["austin","leo","dan","mia","zoe","jess","tara","leah"];
-const FORMATS = [
-  { v: "wav", l: "WAV" },
-  { v: "mp3", l: "MP3" },
-  { v: "flac", l: "FLAC" },
-  { v: "opus", l: "OPUS" },
-];
-const MAX = 4000;
+const FORMAT = TTS_FORMATS[0];
 
 const TextToSpeech = () => {
   const [text, setText] = useState("");
-  const [voice, setVoice] = useState("austin");
-  const [format, setFormat] = useState("wav");
+  const [voice, setVoice] = useState<string>("austin");
   const [loading, setLoading] = useState(false);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const voz = useVoiceStatus();
+  const tamanho = text.trim().length;
+  const longoDemais = tamanho > TTS_MAX_CHARS;
 
   const generate = async () => {
     const t = text.trim();
     if (!t) { toast.error("Digite um texto"); return; }
-    if (t.length > MAX) { toast.error(`Máximo ${MAX} caracteres`); return; }
+    if (t.length > TTS_MAX_CHARS) { toast.error(`Máximo ${TTS_MAX_CHARS} caracteres`); return; }
     const rl = consume("tts", { hourly: 10, daily: 30 });
     if (!rl.ok) {
       toast.error("Limite atingido", { description: `Tente em ${formatReset(rl.resetInMs)}.` });
@@ -39,7 +34,7 @@ const TextToSpeech = () => {
     }
     setLoading(true);
     try {
-      const blob = await synthesize({ text: t, voice, format });
+      const blob = await synthesize({ text: t, voice, format: FORMAT });
       if (audioUrl) URL.revokeObjectURL(audioUrl);
       setAudioBlob(blob);
       setAudioUrl(URL.createObjectURL(blob));
@@ -60,7 +55,7 @@ const TextToSpeech = () => {
 
   const download = () => {
     if (!audioBlob) return;
-    downloadBlob(audioBlob, `tts-${voice}.${format}`);
+    downloadBlob(audioBlob, `tts-${voice}.${FORMAT}`);
   };
 
   return (
@@ -72,9 +67,13 @@ const TextToSpeech = () => {
           onChange={(e) => setText(e.target.value)}
           rows={6}
           placeholder="Welcome to our text-to-speech. [cheerful] This is an example."
-          maxLength={MAX}
+          aria-invalid={longoDemais}
         />
-        <div className="text-xs text-muted-foreground text-right">{text.length}/{MAX}</div>
+        {/* Sem maxLength: ele cortaria em silêncio um texto colado. */}
+        <div className={`flex justify-between gap-3 text-xs ${longoDemais ? "text-destructive" : "text-muted-foreground"}`}>
+          <span role="status">{longoDemais && `O texto passou de ${TTS_MAX_CHARS} caracteres. Encurte para gerar o áudio.`}</span>
+          <span>{`${tamanho}/${TTS_MAX_CHARS}`}</span>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -83,25 +82,17 @@ const TextToSpeech = () => {
           <Select value={voice} onValueChange={setVoice}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
-              {VOICES.map((v) => <SelectItem key={v} value={v}>{v}</SelectItem>)}
+              {TTS_VOICES.map((v) => <SelectItem key={v} value={v}>{v}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
-        <div className="space-y-1">
-          <Label className="text-xs">Formato</Label>
-          <Select value={format} onValueChange={setFormat}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {FORMATS.map((f) => <SelectItem key={f.v} value={f.v}>{f.l}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
+        <p className="self-end pb-2 text-xs text-muted-foreground">O áudio sai em WAV.</p>
       </div>
 
       {voz && "reason" in voz ? (
         <VoiceUnavailable reason={voz.reason} />
       ) : (
-        <Button onClick={generate} disabled={loading || !text.trim() || !voz} className="w-full md:w-auto gap-2">
+        <Button onClick={generate} disabled={loading || !tamanho || longoDemais || !voz} className="w-full md:w-auto gap-2">
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Volume2 className="w-4 h-4" />}
           {loading ? "Gerando..." : "Gerar áudio"}
         </Button>
@@ -111,7 +102,7 @@ const TextToSpeech = () => {
         <div className="space-y-3 animate-fade-in">
           <audio controls src={audioUrl} className="w-full" />
           <Button size="sm" variant="outline" onClick={download} className="gap-1.5">
-            <Download className="w-3.5 h-3.5" /> Baixar .{format}
+            <Download className="w-3.5 h-3.5" /> Baixar .{FORMAT}
           </Button>
         </div>
       )}

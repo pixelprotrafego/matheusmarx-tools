@@ -5,7 +5,8 @@ import QRCode from "qrcode";
 import { evaluate, formatNumber } from "../../src/lib/calc-engine.js";
 import { CATEGORIES, convert, formatConverted } from "../../src/lib/unit-conversions.js";
 import { generatePassword } from "./password.js";
-import { GroqError, groqSpeech, TTS_VOICES } from "./groq.js";
+import { TTS_MAX_CHARS, TTS_VOICES } from "../../src/lib/tts-options.js";
+import { GroqError, groqSpeech } from "./groq.js";
 import { escapeHtml } from "./telegram.js";
 
 export interface CommandResult {
@@ -39,7 +40,7 @@ export const HELP_TEXT =
   `<code>/conv 10 km mi</code> — converte unidades\n` +
   `<code>/qr texto ou url</code> — gera QR Code\n` +
   `<code>/senha [tamanho] [sym]</code> — gera senha forte\n` +
-  `<code>/tts [voice=austin] texto</code> — texto → fala (Orpheus, inglês)\n` +
+  `<code>/tts [voice=austin] texto</code> — texto → fala (Orpheus, inglês, até ${TTS_MAX_CHARS} caracteres)\n` +
   `<code>/help</code> — esta ajuda\n\n` +
   `<b>Envie também:</b>\n` +
   `🎙️ áudio/voz → transcrevo via Whisper\n` +
@@ -104,7 +105,7 @@ export async function runCommand(cmd: string, args: string): Promise<CommandResu
         texto = escolha[2];
       }
       if (!(TTS_VOICES as readonly string[]).includes(voz)) return { text: `❌ Voz inválida. Vozes: ${TTS_VOICES.join(", ")}` };
-      if (texto.length > 4000) return { text: "❌ Texto excede 4000 caracteres." };
+      if (texto.length > TTS_MAX_CHARS) return { text: `❌ Texto excede ${TTS_MAX_CHARS} caracteres.` };
       try {
         const r = await groqSpeech({ text: texto, voice: voz, format: "wav" });
         return { blob: new Blob([r.bytes], { type: r.mime }), filename: `tts-${voz}.wav` };

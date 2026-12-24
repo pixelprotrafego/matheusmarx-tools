@@ -1,8 +1,7 @@
 import { errorMessage, isSameOrigin, json } from "./_lib/http.js";
 import { checkIpLimit } from "./_lib/rate-limit.js";
-import { GroqError, groqSpeech, TTS_FORMATS, TTS_VOICES, type TtsFormat } from "./_lib/groq.js";
-
-const MAX_CHARS = 4000;
+import { GroqError, groqSpeech } from "./_lib/groq.js";
+import { TTS_FORMATS, TTS_MAX_CHARS, TTS_VOICES, type TtsFormat } from "../src/lib/tts-options.js";
 
 /**
  * POST /api/tts — texto para fala.
@@ -32,7 +31,7 @@ export async function POST(req: Request): Promise<Response> {
   const formato = typeof corpo.format === "string" && corpo.format ? corpo.format : "wav";
 
   if (!texto) return json({ error: "campo 'text' obrigatório" }, 400);
-  if (texto.length > MAX_CHARS) return json({ error: `texto excede ${MAX_CHARS} caracteres` }, 400);
+  if (texto.length > TTS_MAX_CHARS) return json({ error: `texto excede ${TTS_MAX_CHARS} caracteres` }, 400);
   if (!(TTS_VOICES as readonly string[]).includes(voz)) return json({ error: `voz inválida: ${voz}` }, 400);
   if (!(TTS_FORMATS as readonly string[]).includes(formato)) return json({ error: `formato inválido: ${formato}` }, 400);
 

@@ -71,7 +71,7 @@ describe("transcribe / synthesize", () => {
     // Bytes, e não um Blob: o Blob do jsdom não é o mesmo do Response do Node,
     // e viraria a string "[object Blob]" no corpo.
     vi.stubGlobal("fetch", vi.fn(async () => new Response(new Uint8Array([82, 73, 70, 70]), { status: 200 })));
-    const blob = await synthesize({ text: "hi", voice: "mia", format: "wav" });
+    const blob = await synthesize({ text: "hi", voice: "hannah", format: "wav" });
     expect(blob.size).toBe(4);
   });
 });

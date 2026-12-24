@@ -42,7 +42,7 @@ const clusters = [
     icon: Mic,
     title: "Áudio & Voz",
     description: "Transcreva áudios em texto e gere narrações em voz natural",
-    tags: ["Transcrição", "Texto → Fala", "Multi-idioma", "8 vozes"],
+    tags: ["Transcrição", "Texto → Fala", "Multi-idioma", "6 vozes"],
     newCount: 2,
   },
   {

@@ -92,10 +92,26 @@ describe("POST /api/transcribe", () => {
 describe("POST /api/tts", () => {
   it("devolve o áudio com o tipo certo", async () => {
     simularRede([[/groq\.com.*speech/, () => new Response(new Uint8Array([82, 73, 70, 70]))]]);
-    const res = await falar(pedidoDeFala({ text: "Hello", voice: "mia", format: "mp3" }));
+    const res = await falar(pedidoDeFala({ text: "Hello", voice: "hannah", format: "wav" }));
     expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toBe("audio/mpeg");
+    expect(res.headers.get("content-type")).toBe("audio/wav");
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(new Uint8Array([82, 73, 70, 70]));
+  });
+
+  it("aceita as seis vozes do Orpheus, sempre em WAV", async () => {
+    const chamadas = simularRede([[/groq\.com.*speech/, () => new Response(new Uint8Array([82]))]]);
+    for (const voice of ["autumn", "diana", "hannah", "austin", "daniel", "troy"]) {
+      expect((await falar(pedidoDeFala({ text: "a".repeat(200), voice }))).status).toBe(200);
+      expect(chamadas.at(-1)!.body).toMatchObject({ voice, response_format: "wav" });
+    }
+  });
+
+  it("recusa as vozes, os formatos e o tamanho que a Groq não aceita", async () => {
+    const chamadas = simularRede([]);
+    for (const corpo of [{ voice: "mia" }, { voice: "leo" }, { format: "mp3" }, { format: "opus" }, { text: "a".repeat(201) }]) {
+      expect((await falar(pedidoDeFala({ text: "Hi", ...corpo }))).status).toBe(400);
+    }
+    expect(chamadas).toHaveLength(0);
   });
 
   it("valida voz, formato e texto antes de gastar a cota da Groq", async () => {

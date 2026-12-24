@@ -106,6 +106,21 @@ describe("POST /api/telegram — comandos", () => {
   });
 });
 
+describe("POST /api/telegram — /tts", () => {
+  it("envia o áudio com uma voz atual e recusa voz antiga e texto longo", async () => {
+    const chamadas = simularRede([[/groq\.com/, () => new Response(new Uint8Array([82]))], ...rotasTelegram()]);
+    await enviarUpdate(mensagem({ text: "/tts voice=diana Hello" }));
+    expect(chamadas.find((c) => c.url.includes("groq.com"))!.body).toMatchObject({ voice: "diana", response_format: "wav" });
+    expect(chamadas.some((c) => c.url.endsWith("/sendDocument"))).toBe(true);
+
+    await enviarUpdate(mensagem({ text: "/tts voice=mia Hello" }));
+    expect(textosEnviados(chamadas).at(-1)).toMatch(/Voz inválida/);
+    await enviarUpdate(mensagem({ text: `/tts ${"a".repeat(201)}` }));
+    expect(textosEnviados(chamadas).at(-1)).toMatch(/200 caracteres/);
+    expect(chamadas.filter((c) => c.url.includes("groq.com"))).toHaveLength(1);
+  });
+});
+
 describe("POST /api/telegram — áudio e arquivos", () => {
   it("mensagem de voz é baixada do Telegram, transcrita e devolvida", async () => {
     const chamadas = simularRede([

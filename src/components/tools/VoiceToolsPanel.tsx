@@ -16,7 +16,7 @@ const tools: SubTool[] = [
     key: "tts",
     icon: Volume2,
     title: "Texto para Fala",
-    description: "Transforme texto em áudio natural (inglês), com 8 vozes",
+    description: "Transforme texto em áudio natural (inglês), com 6 vozes",
     isNew: true,
     render: () => <TextToSpeech />,
   },
